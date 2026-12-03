@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>اختبئ وأطلق - 1v1</title>
+  <style>
+    body{margin:0;background:#111827;color:#fff;font-family:sans-serif;text-align:center}
+    canvas{display:block;margin:10px auto;background:#1f2937;border:2px solid #374151;border-radius:10px;max-width:96vw;height:auto}
+    button{padding:10px 16px;margin:6px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;cursor:pointer}
+    input{padding:8px;border-radius:8px;border:1px solid #4b5563;background:#0f172a;color:#fff;width:75%;max-width:340px}
+  </style>
+</head>
+<body>
+  <h3>اختبئ وأطلق (1v1)</h3>
+  <div>
+    <button onclick="createRoom()">إنشاء غرفة ودعوة صديق</button>
+    <br/>
+    <input id="inviteLink" readonly placeholder="راح يطلع هنا رابط الدعوة لصديقك..." />
+    <button onclick="copyLink()">نسخ</button>
+  </div>
+  <canvas id="game" width="560" height="360"></canvas>
+  <p style="font-size:13px;color:#9ca3af">حرك باللمس أو الأسهم، واضغط على الشاشة للإطلاق والاختباء خلف الصناديق</p>
+  <script>
+    const params = new URLSearchParams(location.search);
+    let room = params.get("room");
+    if (!room) {
+      room = Math.random().toString(36).slice(2, 8);
+      history.replaceState(null, "", "?room=" + room);
+    }
+    const input = document.getElementById("inviteLink");
+    input.value = location.href;
+
+    function createRoom() {
+      const fresh = Math.random().toString(36).slice(2, 8);
+      location.href = location.pathname + "?room=" + fresh;
+    }
+    function copyLink() {
+      input.select();
+      document.execCommand("copy");
+    }
+
+    const
