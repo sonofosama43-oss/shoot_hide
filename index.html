@@ -20,7 +20,7 @@
     <button onclick="copyLink()">نسخ</button>
   </div>
   <canvas id="game" width="560" height="360"></canvas>
-  <p style="font-size:13px;color:#9ca3af">حرك باللمس أو الأسهم، واضغط على الشاشة للإطلاق والاختباء خلف الصناديق</p>
+  <p style="font-size:13px;color:#9ca3af">حرك بالأسهم أو اضغط على الشاشة للإطلاق والاختباء خلف الصناديق</p>
   <script>
     const params = new URLSearchParams(location.search);
     let room = params.get("room");
@@ -28,6 +28,7 @@
       room = Math.random().toString(36).slice(2, 8);
       history.replaceState(null, "", "?room=" + room);
     }
+    const myId = Math.random().toString(36).slice(2, 10);
     const input = document.getElementById("inviteLink");
     input.value = location.href;
 
@@ -40,4 +41,75 @@
       document.execCommand("copy");
     }
 
-    const
+    const me = { x: 80, y: 180, hp: 100 };
+    let peer = { x: 480, y: 180, hp: 100 };
+    const bullets = [];
+    const cover = [{ x: 240, y: 110, w: 80, h: 140 }];
+    let pendingShot = null;
+
+    async function syncLoop() {
+      try {
+        const payload = { id: myId, x: me.x, y: me.y, hp: me.hp };
+        if (pendingShot) {
+          payload.shot = pendingShot;
+          pendingShot = null;
+        }
+        await fetch(`/sync/${room}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const res = await fetch(`/sync/${room}?id=${myId}`);
+        const d = await res.json();
+        if (d.peers && d.peers.length > 0) {
+          peer = d.peers[0];
+        }
+      } catch (e) {}
+    }
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    canvas.addEventListener("pointerdown", (e) => {
+      const r = canvas.getBoundingClientRect();
+      const tx = (e.clientX - r.left) * (canvas.width / r.width);
+      const ty = (e.clientY - r.top) * (canvas.height / r.height);
+      const ang = Math.atan2(ty - me.y, tx - me.x);
+      bullets.push({ x: me.x, y: me.y, vx: Math.cos(ang) * 6, vy: Math.sin(ang) * 6 });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const step = 14;
+      if (e.key === "ArrowUp" || e.key === "w") me.y -= step;
+      if (e.key === "ArrowDown" || e.key === "s") me.y += step;
+      if (e.key === "ArrowLeft" || e.key === "a") me.x -= step;
+      if (e.key === "ArrowRight" || e.key === "d") me.x += step;
+      me.x = Math.max(20, Math.min(canvas.width - 20, me.x));
+      me.y = Math.max(20, Math.min(canvas.height - 20, me.y));
+    });
+
+    setInterval(syncLoop, 250);
+    setInterval(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#6b7280";
+      for (const c of cover) ctx.fillRect(c.x, c.y, c.w, c.h);
+
+      ctx.fillStyle = "#3b82f6";
+      ctx.beginPath(); ctx.arc(me.x, me.y, 14, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.arc(peer.x, peer.y, 14, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#fbbf24";
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx; b.y += b.vy;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+        const hitBox = cover.some(c => b.x > c.x && b.x < c.x + c.w && b.y > c.y && b.y < c.y + c.h);
+        if (hitBox || b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+          bullets.splice(i, 1);
+        }
+      }
+    }, 30);
+  </script>
+</body>
+</html>
